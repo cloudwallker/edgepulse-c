@@ -71,6 +71,14 @@ class SimulatorCLI(unittest.TestCase):
             self.assertGreater(data[metric], 0, metric)
         self.assertGreater(data["wire_received"], data["receiver_unique"])
 
+    def test_continuously_online_control(self):
+        baseline = self.summary()
+        online = self.summary("--link-always-up")
+        self.assertTrue(online["link_always_up"])
+        self.assertEqual(online["sampled"], baseline["sampled"])
+        self.assertGreater(online["sent"], baseline["sent"])
+        self.assertTrue(self.summary("--reliable", "--link-always-up")["reliable"])
+
     def test_reliable_seed_reproduces_faults_and_wire_bytes(self):
         first = self.summary("--reliable", "--seed", "7")
         self.assertEqual(first, self.summary("--reliable", "--seed", "7"))
