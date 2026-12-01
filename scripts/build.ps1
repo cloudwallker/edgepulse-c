@@ -5,8 +5,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+$compilerCommand = Get-Command -Name $Compiler -CommandType Application -ErrorAction Stop
+$compilerDirectory = Split-Path -Parent $compilerCommand.Source
+$originalPath = $env:PATH
 Push-Location $projectRoot
 try {
+    # GCC helper processes also need the DLLs beside the selected compiler.
+    $env:PATH = $compilerDirectory + [IO.Path]::PathSeparator + $originalPath
     New-Item -ItemType Directory -Force 'build' | Out-Null
     $flags = @('-std=c11', '-Wall', '-Wextra', '-Werror', '-Wpedantic', '-O2', '-g', '-Iinclude')
     $core = @('src/protocol.c', 'src/store.c', 'src/device.c', 'src/receiver.c')
@@ -40,5 +45,6 @@ sys.exit(subprocess.run([sys.argv[1]], timeout=60).returncode)
         if ($LASTEXITCODE -ne 0) { throw 'Simulator accounting failed.' }
     }
 } finally {
+    $env:PATH = $originalPath
     Pop-Location
 }

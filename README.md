@@ -163,3 +163,5 @@ The Make run used a fresh `build/reliable-make-check` directory under Windows MS
 ## Porting to a board
 
 Replace sensor and send callbacks with ADC/I2C/SPI/UART implementations; call the device tick from a monotonic clock; feed UART/DMA chunks to the parser and invoke flush after a defined idle timeout. Attach a board flash backend at the store commit boundary and adapt the record format and commit protocol to its erase/program constraints; the host file backend is not a board driver. Validate interrupt races, flash constraints, real watchdog behavior, stack limits and electrical faults on hardware. This repository does not contain an MCU startup file, linker script, BSP, RTOS or hardware validation result.
+
+Run `edgepulse --demo --json --link-always-up` for a control run without the scheduled link outage. Keep the same seed and tick count to compare delivered samples. Sensor faults, the watchdog stall and optional reliable-mode packet faults remain active.
