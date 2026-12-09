@@ -63,6 +63,8 @@ On Linux, use `./build/edgepulse` with the same arguments. `set` creates a missi
 
 `--ticks` accepts 10..1000000 one-millisecond scheduler steps; `--seed` accepts 1..4294967295. A single injected stall adds 5000 ms. Exit status is 0 on success, 2 for invalid arguments, and 1 for storage, locking, format or reconciliation errors. Storage errors produce no success JSON. `--help` lists options.
 
+Use `edgepulse --json --no-stall` to run the same seeded sensor and link campaign without the mid-run scheduler pause. Compare its watchdog resets and dropped samples with the default run.
+
 ## Design
 
 | Module | Implemented behavior |
@@ -163,3 +165,5 @@ The Make run used a fresh `build/reliable-make-check` directory under Windows MS
 ## Porting to a board
 
 Replace sensor and send callbacks with ADC/I2C/SPI/UART implementations; call the device tick from a monotonic clock; feed UART/DMA chunks to the parser and invoke flush after a defined idle timeout. Attach a board flash backend at the store commit boundary and adapt the record format and commit protocol to its erase/program constraints; the host file backend is not a board driver. Validate interrupt races, flash constraints, real watchdog behavior, stack limits and electrical faults on hardware. This repository does not contain an MCU startup file, linker script, BSP, RTOS or hardware validation result.
+
+Run `edgepulse --demo --json --link-always-up` for a control run without the scheduled link outage. Keep the same seed and tick count to compare delivered samples. Sensor faults, the watchdog stall and optional reliable-mode packet faults remain active.

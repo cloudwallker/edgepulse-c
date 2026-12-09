@@ -47,6 +47,15 @@ class SimulatorCLI(unittest.TestCase):
         self.assertEqual(data["store_writes"], 1)
         return data
 
+    def test_scheduler_control_compares_timely_ticks_with_watchdog_recovery(self):
+        for mode in ([], ["--reliable"]):
+            with self.subTest(mode=mode):
+                normal = self.summary("--no-stall", *mode)
+                self.assertEqual(normal["resets"], 0)
+                self.assertEqual(normal["reset_dropped"], 0)
+                self.assertGreater(normal["sampled"], 0)
+                self.assertEqual(self.summary(*mode)["resets"], 1)
+
     def test_default_fault_campaign_has_real_effects(self):
         data = self.summary()
         self.assertEqual(data["seed"], 20261023)
@@ -70,6 +79,14 @@ class SimulatorCLI(unittest.TestCase):
                        "invalid_acks", "data_lost", "data_corrupted", "ack_lost", "ack_corrupted_delivered"):
             self.assertGreater(data[metric], 0, metric)
         self.assertGreater(data["wire_received"], data["receiver_unique"])
+
+    def test_continuously_online_control(self):
+        baseline = self.summary()
+        online = self.summary("--link-always-up")
+        self.assertTrue(online["link_always_up"])
+        self.assertEqual(online["sampled"], baseline["sampled"])
+        self.assertGreater(online["sent"], baseline["sent"])
+        self.assertTrue(self.summary("--reliable", "--link-always-up")["reliable"])
 
     def test_reliable_seed_reproduces_faults_and_wire_bytes(self):
         first = self.summary("--reliable", "--seed", "7")
