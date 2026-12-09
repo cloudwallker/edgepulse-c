@@ -47,6 +47,15 @@ class SimulatorCLI(unittest.TestCase):
         self.assertEqual(data["store_writes"], 1)
         return data
 
+    def test_scheduler_control_compares_timely_ticks_with_watchdog_recovery(self):
+        for mode in ([], ["--reliable"]):
+            with self.subTest(mode=mode):
+                normal = self.summary("--no-stall", *mode)
+                self.assertEqual(normal["resets"], 0)
+                self.assertEqual(normal["reset_dropped"], 0)
+                self.assertGreater(normal["sampled"], 0)
+                self.assertEqual(self.summary(*mode)["resets"], 1)
+
     def test_default_fault_campaign_has_real_effects(self):
         data = self.summary()
         self.assertEqual(data["seed"], 20261023)

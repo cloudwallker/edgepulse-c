@@ -223,7 +223,7 @@ static bool parse_number(const char *text, uint32_t minimum, uint32_t maximum, u
 }
 
 static void usage(FILE *stream) {
-    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable]\n"
+    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall]\n"
           "       edgepulse config show FILE\n"
           "       edgepulse config set FILE PERIOD_MS THRESHOLD_MC\n"
           "  --seed   1..4294967295 (default 20261023)\n"
@@ -284,7 +284,7 @@ static int configuration_cli(int argc, char **argv) {
 
 static int run_cli(int argc, char **argv) {
     uint32_t seed = 20261023, ticks = 12000, now = 0, step, duplicates = 0;
-    bool json_only = false, reliable = false, command_ok, accounting_ok;
+    bool json_only = false, reliable = false, scheduler_stall = true, command_ok, accounting_ok;
     simulation sim = {0};
     ep_device device;
     ep_store store;
@@ -297,6 +297,7 @@ static int run_cli(int argc, char **argv) {
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) { usage(stdout); return 0; }
         if (strcmp(argv[i], "--demo") == 0) continue;
+        if (strcmp(argv[i], "--no-stall") == 0) { scheduler_stall = false; continue; }
         if (strcmp(argv[i], "--json") == 0) { json_only = true; continue; }
         if (strcmp(argv[i], "--reliable") == 0) {
             if (reliable) { fputs("Duplicate reliability option.\n", stderr); return 2; }
@@ -356,7 +357,7 @@ static int run_cli(int argc, char **argv) {
     for (step = 1; step <= ticks; step++) {
         sim.online = step < ticks / 4u || step >= (ticks * 3u) / 4u;
         /* A single scheduler stall models watchdog detection on the next call. */
-        if (step == ticks / 2u) now += EP_WATCHDOG_MS;
+        if (scheduler_stall && step == ticks / 2u) now += EP_WATCHDOG_MS;
         now++;
         sim.now = now;
         ep_device_tick(&device, now);
@@ -369,7 +370,7 @@ static int run_cli(int argc, char **argv) {
     accounting_ok = command_ok && sim.valid && sim.wire.used == 0 && sim.ack_wire.used == 0 &&
         metrics->sampled == metrics->sent + metrics->dropped + metrics->reset_dropped + metrics->delivery_timeouts + device.count &&
         metrics->attempts == metrics->sampled + metrics->sensor_errors &&
-        metrics->commands_applied == 1 && store.writes == 1 && metrics->resets == 1;
+        metrics->commands_applied == 1 && store.writes == 1 && metrics->resets == (scheduler_stall ? 1u : 0u);
     if (reliable) {
         accounting_ok = accounting_ok && metrics->sent == metrics->acknowledged &&
             metrics->acknowledged <= sim.receiver.metrics.accepted &&

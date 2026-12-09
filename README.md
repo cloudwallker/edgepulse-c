@@ -63,6 +63,8 @@ On Linux, use `./build/edgepulse` with the same arguments. `set` creates a missi
 
 `--ticks` accepts 10..1000000 one-millisecond scheduler steps; `--seed` accepts 1..4294967295. A single injected stall adds 5000 ms. Exit status is 0 on success, 2 for invalid arguments, and 1 for storage, locking, format or reconciliation errors. Storage errors produce no success JSON. `--help` lists options.
 
+Use `edgepulse --json --no-stall` to run the same seeded sensor and link campaign without the mid-run scheduler pause. Compare its watchdog resets and dropped samples with the default run.
+
 ## Design
 
 | Module | Implemented behavior |
