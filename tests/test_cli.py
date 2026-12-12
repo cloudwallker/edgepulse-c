@@ -58,6 +58,18 @@ class SimulatorCLI(unittest.TestCase):
                      ['--stall-at', '4', '--no-stall']):
             self.assertEqual(self.run_cli(*args).returncode, 2)
 
+    def test_minimum_delivery_target_uses_confirmed_count_and_preserves_json(self):
+        for mode in ([], ["--reliable"]):
+            data = self.summary(*mode)
+            sent = data["sent"]
+            self.assertEqual(self.summary(*mode, "--min-sent", str(sent)), data)
+            failed = self.run_cli("--json", *mode, "--min-sent", str(sent + 1), "--max-drops", "9999")
+            self.assertEqual(failed.returncode, 3)
+            self.assertEqual(json.loads(failed.stdout), data)
+            self.assertIn("Delivery target missed", failed.stderr)
+        for args in ([], ["-1"], ["4294967296"], ["0", "--min-sent", "1"]):
+            self.assertEqual(self.run_cli("--min-sent", *args).returncode, 2)
+
     def test_drop_limit_includes_reset_drops_and_preserves_json(self):
         data = self.summary()
         drops = data["dropped"] + data["reset_dropped"]

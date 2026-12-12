@@ -223,7 +223,7 @@ static bool parse_number(const char *text, uint32_t minimum, uint32_t maximum, u
 }
 
 static void usage(FILE *stream) {
-    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall | --stall-at N] [--link-always-up] [--max-drops N]\n"
+    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall | --stall-at N] [--link-always-up] [--max-drops N] [--min-sent N]\n"
           "       edgepulse config show FILE\n"
           "       edgepulse config set FILE PERIOD_MS THRESHOLD_MC\n"
           "  --seed   1..4294967295 (default 20261023)\n"
@@ -232,6 +232,7 @@ static void usage(FILE *stream) {
           "  --reliable  require ACKs; retry at 100 ms, up to three retries\n"
           "  config   period 10..60000 ms; threshold -40000..125000 mC\n"
           "  --stall-at  inject the scheduler stall at step 1..ticks (default ticks / 2)\n"
+          "  --min-sent   exit 3 if fewer than N samples are sent (acknowledged in reliable mode)\n"
           "  --max-drops  exit 3 if queue drops plus reset drops exceed N\n"
           "  --json   print only the machine-readable summary\n"
           "  --help   show this help\n", stream);
@@ -287,7 +288,8 @@ static int configuration_cli(int argc, char **argv) {
 static int run_cli(int argc, char **argv) {
     uint32_t seed = 20261023, ticks = 12000, now = 0, step, duplicates = 0;
     uint32_t max_drops = 0, stall_at = 0;
-    bool check_drops = false;
+    uint32_t min_sent = 0;
+    bool check_drops = false, check_sent = false;
     bool link_always_up = false, json_only = false, reliable = false, scheduler_stall = true, command_ok, accounting_ok;
     simulation sim = {0};
     ep_device device;
@@ -309,6 +311,14 @@ static int run_cli(int argc, char **argv) {
                 fputs("Invalid, missing or duplicate stall step.\n", stderr);
                 return 2;
             }
+            continue;
+        }
+        if (strcmp(argv[i], "--min-sent") == 0) {
+            if (check_sent || ++i == argc || !parse_number(argv[i], 0u, UINT32_MAX, &min_sent)) {
+                fputs("Invalid, missing or duplicate delivery target.\n", stderr);
+                return 2;
+            }
+            check_sent = true;
             continue;
         }
         if (strcmp(argv[i], "--max-drops") == 0) {
@@ -444,6 +454,11 @@ static int run_cli(int argc, char **argv) {
     puts("}");
     if (store_path != NULL) ep_file_store_close(&file);
     if (!accounting_ok) return 1;
+    if (check_sent && metrics->sent < min_sent) {
+        fprintf(stderr, "Delivery target missed: %" PRIu32 " < %" PRIu32 "\n",
+                metrics->sent, min_sent);
+        return 3;
+    }
     if (check_drops && metrics->dropped + metrics->reset_dropped > max_drops) {
         fprintf(stderr, "Sample drop limit exceeded: %" PRIu32 " > %" PRIu32 "\n",
                 metrics->dropped + metrics->reset_dropped, max_drops);

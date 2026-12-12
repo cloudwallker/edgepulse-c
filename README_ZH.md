@@ -171,3 +171,7 @@ Make 在 Windows MSYS2 环境中使用新的 `build/reliable-make-check` 目录�
 `edgepulse --json --max-drops 10` 在队列丢弃和重置丢弃合计超过 10 条时返回 3，同时保留 JSON 输出。待发送和未确认的样本单独统计，不计入此上限。
 
 使用 `--ticks 12000 --stall-at 500` 将调度停顿提前到链路中断之前，便于与默认中点的看门狗恢复过程比较。步数从 1 开始，与 `--no-stall` 互斥。
+
+## 设置最低送达量
+
+运行 `edgepulse --json --min-sent 10 --max-drops 20`，一次模拟同时检查送达下限和丢样上限。可靠模式只把收到确认的样本计入送达量。恰好达到下限时通过。未达到时返回 3，标准输出保留 JSON，标准错误说明缺口。

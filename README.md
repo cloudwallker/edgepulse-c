@@ -171,3 +171,7 @@ Run `edgepulse --demo --json --link-always-up` for a control run without the sch
 `edgepulse --json --max-drops 10` returns 3 when the sum of queue and reset drops exceeds ten. The summary stays on stdout. Pending samples and unconfirmed deliveries are separate metrics and do not count toward the limit.
 
 Use `--ticks 12000 --stall-at 500` to compare watchdog recovery before the link outage with the default mid-run stall. The step is one-based. Omit `--no-stall` when specifying a step.
+
+## Require a minimum delivery count
+
+Run `edgepulse --json --min-sent 10 --max-drops 20` to enforce a delivery floor and a loss budget in one simulation. In reliable mode only acknowledged samples count as sent. Equality passes. Missing the target returns 3, preserves JSON on stdout and explains the shortfall on stderr.
