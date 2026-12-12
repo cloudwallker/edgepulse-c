@@ -47,6 +47,18 @@ class SimulatorCLI(unittest.TestCase):
         self.assertEqual(data["store_writes"], 1)
         return data
 
+    def test_drop_limit_includes_reset_drops_and_preserves_json(self):
+        data = self.summary()
+        drops = data["dropped"] + data["reset_dropped"]
+        self.assertGreater(drops, 0)
+        self.assertEqual(self.summary("--max-drops", str(drops)), data)
+        failed = self.run_cli("--json", "--max-drops", str(drops - 1))
+        self.assertEqual(failed.returncode, 3)
+        self.assertEqual(json.loads(failed.stdout), data)
+        self.assertIn("drop limit exceeded", failed.stderr)
+        for args in ([], ["-1"], ["4294967296"], ["0", "--max-drops", "1"]):
+            self.assertEqual(self.run_cli("--max-drops", *args).returncode, 2)
+
     def test_scheduler_control_compares_timely_ticks_with_watchdog_recovery(self):
         for mode in ([], ["--reliable"]):
             with self.subTest(mode=mode):

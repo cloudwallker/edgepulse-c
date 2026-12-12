@@ -223,7 +223,7 @@ static bool parse_number(const char *text, uint32_t minimum, uint32_t maximum, u
 }
 
 static void usage(FILE *stream) {
-    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall] [--link-always-up]\n"
+    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall] [--link-always-up] [--max-drops N]\n"
           "       edgepulse config show FILE\n"
           "       edgepulse config set FILE PERIOD_MS THRESHOLD_MC\n"
           "  --seed   1..4294967295 (default 20261023)\n"
@@ -231,6 +231,7 @@ static void usage(FILE *stream) {
           "  --store  load an existing configuration file for this demo\n"
           "  --reliable  require ACKs; retry at 100 ms, up to three retries\n"
           "  config   period 10..60000 ms; threshold -40000..125000 mC\n"
+          "  --max-drops  exit 3 if queue drops plus reset drops exceed N\n"
           "  --json   print only the machine-readable summary\n"
           "  --help   show this help\n", stream);
 }
@@ -284,6 +285,8 @@ static int configuration_cli(int argc, char **argv) {
 
 static int run_cli(int argc, char **argv) {
     uint32_t seed = 20261023, ticks = 12000, now = 0, step, duplicates = 0;
+    uint32_t max_drops = 0;
+    bool check_drops = false;
     bool link_always_up = false, json_only = false, reliable = false, scheduler_stall = true, command_ok, accounting_ok;
     simulation sim = {0};
     ep_device device;
@@ -300,6 +303,14 @@ static int run_cli(int argc, char **argv) {
         if (strcmp(argv[i], "--no-stall") == 0) { scheduler_stall = false; continue; }
         if (strcmp(argv[i], "--json") == 0) { json_only = true; continue; }
         if (strcmp(argv[i], "--link-always-up") == 0) { link_always_up = true; continue; }
+        if (strcmp(argv[i], "--max-drops") == 0) {
+            if (check_drops || ++i == argc || !parse_number(argv[i], 0u, UINT32_MAX, &max_drops)) {
+                fputs("Invalid, missing or duplicate drop limit.\n", stderr);
+                return 2;
+            }
+            check_drops = true;
+            continue;
+        }
         if (strcmp(argv[i], "--reliable") == 0) {
             if (reliable) { fputs("Duplicate reliability option.\n", stderr); return 2; }
             reliable = true;
@@ -419,7 +430,13 @@ static int run_cli(int argc, char **argv) {
     if (link_always_up) fputs(",\"link_always_up\":true", stdout);
     puts("}");
     if (store_path != NULL) ep_file_store_close(&file);
-    return accounting_ok ? 0 : 1;
+    if (!accounting_ok) return 1;
+    if (check_drops && metrics->dropped + metrics->reset_dropped > max_drops) {
+        fprintf(stderr, "Sample drop limit exceeded: %" PRIu32 " > %" PRIu32 "\n",
+                metrics->dropped + metrics->reset_dropped, max_drops);
+        return 3;
+    }
+    return 0;
 }
 
 #ifdef _WIN32

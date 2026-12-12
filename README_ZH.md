@@ -167,3 +167,5 @@ Make 在 Windows MSYS2 环境中使用新的 `build/reliable-make-check` 目录�
 把传感器和发送回调替换为 ADC/I2C/SPI/UART 驱动，使用单调时钟调用 tick；将 UART/DMA 数据送入解析器，并按明确的空闲超时调用 flush。在存储提交边界接入板端 Flash 后端，根据擦除和编程约束适配记录格式与提交顺序；主机文件后端不是板端驱动。随后在板端验证中断竞态、Flash 约束、真实看门狗、栈空间和电气故障。本项目尚不包含 MCU 启动文件、链接脚本、BSP、RTOS 或实板验收结果。
 
 使用 `edgepulse --demo --json --link-always-up` 运行链路持续在线的对照组。固定种子和步数可以比较送达样本数，传感器故障、看门狗暂停以及可靠模式的丢包仍按原规则运行。
+
+`edgepulse --json --max-drops 10` 在队列丢弃和重置丢弃合计超过 10 条时返回 3，同时保留 JSON 输出。待发送和未确认的样本单独统计，不计入此上限。
