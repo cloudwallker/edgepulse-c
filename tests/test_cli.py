@@ -47,6 +47,17 @@ class SimulatorCLI(unittest.TestCase):
         self.assertEqual(data["store_writes"], 1)
         return data
 
+    def test_stall_timing_and_conflicting_options(self):
+        self.assertEqual(self.summary('--stall-at', '6000'), self.summary())
+        for mode in ([], ['--reliable']):
+            early = self.summary('--stall-at', '500', '--ticks', '12000', *mode)
+            self.assertEqual(early['resets'], 1)
+            self.assertNotEqual(early, self.summary(*mode))
+        for args in (['--stall-at'], ['--stall-at', '0'], ['--stall-at', '11', '--ticks', '10'],
+                     ['--stall-at', '2', '--stall-at', '3'], ['--no-stall', '--stall-at', '4'],
+                     ['--stall-at', '4', '--no-stall']):
+            self.assertEqual(self.run_cli(*args).returncode, 2)
+
     def test_drop_limit_includes_reset_drops_and_preserves_json(self):
         data = self.summary()
         drops = data["dropped"] + data["reset_dropped"]

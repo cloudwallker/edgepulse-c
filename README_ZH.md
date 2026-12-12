@@ -169,3 +169,5 @@ Make 在 Windows MSYS2 环境中使用新的 `build/reliable-make-check` 目录�
 使用 `edgepulse --demo --json --link-always-up` 运行链路持续在线的对照组。固定种子和步数可以比较送达样本数，传感器故障、看门狗暂停以及可靠模式的丢包仍按原规则运行。
 
 `edgepulse --json --max-drops 10` 在队列丢弃和重置丢弃合计超过 10 条时返回 3，同时保留 JSON 输出。待发送和未确认的样本单独统计，不计入此上限。
+
+使用 `--ticks 12000 --stall-at 500` 将调度停顿提前到链路中断之前，便于与默认中点的看门狗恢复过程比较。步数从 1 开始，与 `--no-stall` 互斥。

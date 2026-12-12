@@ -169,3 +169,5 @@ Replace sensor and send callbacks with ADC/I2C/SPI/UART implementations; call th
 Run `edgepulse --demo --json --link-always-up` for a control run without the scheduled link outage. Keep the same seed and tick count to compare delivered samples. Sensor faults, the watchdog stall and optional reliable-mode packet faults remain active.
 
 `edgepulse --json --max-drops 10` returns 3 when the sum of queue and reset drops exceeds ten. The summary stays on stdout. Pending samples and unconfirmed deliveries are separate metrics and do not count toward the limit.
+
+Use `--ticks 12000 --stall-at 500` to compare watchdog recovery before the link outage with the default mid-run stall. The step is one-based. Omit `--no-stall` when specifying a step.

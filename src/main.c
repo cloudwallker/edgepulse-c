@@ -223,7 +223,7 @@ static bool parse_number(const char *text, uint32_t minimum, uint32_t maximum, u
 }
 
 static void usage(FILE *stream) {
-    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall] [--link-always-up] [--max-drops N]\n"
+    fputs("Usage: edgepulse [--demo] [--seed N] [--ticks N] [--json] [--store FILE] [--reliable] [--no-stall | --stall-at N] [--link-always-up] [--max-drops N]\n"
           "       edgepulse config show FILE\n"
           "       edgepulse config set FILE PERIOD_MS THRESHOLD_MC\n"
           "  --seed   1..4294967295 (default 20261023)\n"
@@ -231,6 +231,7 @@ static void usage(FILE *stream) {
           "  --store  load an existing configuration file for this demo\n"
           "  --reliable  require ACKs; retry at 100 ms, up to three retries\n"
           "  config   period 10..60000 ms; threshold -40000..125000 mC\n"
+          "  --stall-at  inject the scheduler stall at step 1..ticks (default ticks / 2)\n"
           "  --max-drops  exit 3 if queue drops plus reset drops exceed N\n"
           "  --json   print only the machine-readable summary\n"
           "  --help   show this help\n", stream);
@@ -285,7 +286,7 @@ static int configuration_cli(int argc, char **argv) {
 
 static int run_cli(int argc, char **argv) {
     uint32_t seed = 20261023, ticks = 12000, now = 0, step, duplicates = 0;
-    uint32_t max_drops = 0;
+    uint32_t max_drops = 0, stall_at = 0;
     bool check_drops = false;
     bool link_always_up = false, json_only = false, reliable = false, scheduler_stall = true, command_ok, accounting_ok;
     simulation sim = {0};
@@ -303,6 +304,13 @@ static int run_cli(int argc, char **argv) {
         if (strcmp(argv[i], "--no-stall") == 0) { scheduler_stall = false; continue; }
         if (strcmp(argv[i], "--json") == 0) { json_only = true; continue; }
         if (strcmp(argv[i], "--link-always-up") == 0) { link_always_up = true; continue; }
+        if (strcmp(argv[i], "--stall-at") == 0) {
+            if (stall_at != 0 || ++i == argc || !parse_number(argv[i], 1u, 1000000u, &stall_at)) {
+                fputs("Invalid, missing or duplicate stall step.\n", stderr);
+                return 2;
+            }
+            continue;
+        }
         if (strcmp(argv[i], "--max-drops") == 0) {
             if (check_drops || ++i == argc || !parse_number(argv[i], 0u, UINT32_MAX, &max_drops)) {
                 fputs("Invalid, missing or duplicate drop limit.\n", stderr);
@@ -337,6 +345,11 @@ static int run_cli(int argc, char **argv) {
             return 2;
         }
     }
+    if (stall_at > ticks || (!scheduler_stall && stall_at != 0)) {
+        fputs("Stall step exceeds run length or conflicts with --no-stall.\n", stderr);
+        return 2;
+    }
+    if (stall_at == 0) stall_at = ticks / 2u;
     sim.sensor_rng = seed;
     sim.link_rng = seed;
     sim.checksum = UINT32_C(2166136261);
@@ -369,7 +382,7 @@ static int run_cli(int argc, char **argv) {
     for (step = 1; step <= ticks; step++) {
         sim.online = link_always_up || step < ticks / 4u || step >= (ticks * 3u) / 4u;
         /* A single scheduler stall models watchdog detection on the next call. */
-        if (scheduler_stall && step == ticks / 2u) now += EP_WATCHDOG_MS;
+        if (scheduler_stall && step == stall_at) now += EP_WATCHDOG_MS;
         now++;
         sim.now = now;
         ep_device_tick(&device, now);
